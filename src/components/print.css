@@ -1,0 +1,116 @@
+/* ---------------------------------------------------------------
+   Planche d'impression A4 : 3 × 3 cartes, fond perdu 3 mm,
+   traits de coupe dans le fond perdu.
+   Carte rognée 63 × 88 mm → cellule 69 × 94 mm.
+   --------------------------------------------------------------- */
+.sheet {
+  width: 210mm;
+  height: 297mm;
+  display: grid;
+  grid-template-columns: repeat(3, 69mm);
+  grid-auto-rows: 94mm;
+  justify-content: center;
+  align-content: center;
+  background: #fff;
+  break-after: page;
+}
+.sheet:last-child {
+  break-after: auto;
+}
+
+.sheet__cell {
+  position: relative;
+  width: 69mm;
+  height: 94mm;
+}
+
+/* Le fond perdu prolonge le dégradé de bordure de la carte sur 3 mm. */
+.sheet__bleed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet__bleed--front {
+  background: linear-gradient(135deg, var(--c1), var(--c3) 50%, var(--c2));
+}
+.sheet__bleed--back {
+  background: linear-gradient(135deg, var(--c1), var(--c2) 70%);
+}
+
+/* Traits de coupe : équerres de 3 mm aux 4 coins du format rogné. */
+.sheet__mark {
+  position: absolute;
+  width: 3mm;
+  height: 3mm;
+  border: 0 solid #000;
+}
+.sheet__mark--tl {
+  top: 0;
+  left: 0;
+  border-right-width: 0.2mm;
+  border-bottom-width: 0.2mm;
+}
+.sheet__mark--tr {
+  top: 0;
+  right: 0;
+  border-left-width: 0.2mm;
+  border-bottom-width: 0.2mm;
+}
+.sheet__mark--bl {
+  bottom: 0;
+  left: 0;
+  border-right-width: 0.2mm;
+  border-top-width: 0.2mm;
+}
+.sheet__mark--br {
+  bottom: 0;
+  right: 0;
+  border-left-width: 0.2mm;
+  border-top-width: 0.2mm;
+}
+
+/* Aperçu écran de la planche */
+.sheet-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.sheet-preview .sheet {
+  outline: 1px solid #2a2a2e;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+  /* Seule la planche s'imprime. */
+  body :not(.print-root):not(.print-root *) {
+    display: none !important;
+  }
+  .print-root {
+    position: absolute;
+    inset: 0;
+  }
+  .sheet-preview {
+    gap: 0;
+  }
+  .sheet-preview .sheet {
+    outline: none;
+  }
+  /* Les dégradés et voiles doivent sortir à l'impression. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

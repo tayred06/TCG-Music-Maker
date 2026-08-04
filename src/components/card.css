@@ -1,0 +1,325 @@
+/* ---------------------------------------------------------------
+   Carte TCG « Album » — recto + verso.
+   Repris du handoff design (design/AlbumCard.reference.html).
+   Toutes les mesures dérivent de --w : aperçu 340px, impression 63mm.
+   --------------------------------------------------------------- */
+.card {
+  --h: calc(var(--w) * 88 / 63);
+  --k: calc(var(--w) / 340); /* facteur d'échelle, porte l'unité de --w */
+  --cut-out: calc(30 * var(--k));
+  --cut-in: calc(25 * var(--k));
+  --edge: calc(7 * var(--k));
+
+  width: var(--w);
+  height: var(--h);
+  box-sizing: border-box;
+  font-family: 'Archivo', system-ui, sans-serif;
+}
+
+.card *,
+.card *::before,
+.card *::after {
+  box-sizing: border-box;
+}
+
+/* Tilt + ombre portée : uniquement en aperçu écran. */
+.card--interactive {
+  transform: perspective(1500px);
+  transition: transform 0.14s ease-out;
+  filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.75));
+}
+
+.card__frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: var(--edge);
+}
+.card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.card__layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- Angles coupés : recto haut-gauche / bas-droite ---- */
+.card--front .card__frame {
+  clip-path: polygon(
+    var(--cut-out) 0,
+    100% 0,
+    100% calc(100% - var(--cut-out)),
+    calc(100% - var(--cut-out)) 100%,
+    0 100%,
+    0 var(--cut-out)
+  );
+  background: linear-gradient(135deg, var(--c1), var(--c3) 50%, var(--c2));
+}
+.card--front .card__inner {
+  clip-path: polygon(
+    var(--cut-in) 0,
+    100% 0,
+    100% calc(100% - var(--cut-in)),
+    calc(100% - var(--cut-in)) 100%,
+    0 100%,
+    0 var(--cut-in)
+  );
+  background: #08080a;
+  display: flex;
+}
+
+/* ---- Angles coupés inversés : verso haut-droite / bas-gauche ---- */
+.card--back .card__frame {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut-out)) 0,
+    100% var(--cut-out),
+    100% 100%,
+    var(--cut-out) 100%,
+    0 calc(100% - var(--cut-out))
+  );
+  background: linear-gradient(135deg, var(--c1), var(--c2) 70%);
+}
+.card--back .card__inner {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut-in)) 0,
+    100% var(--cut-in),
+    100% 100%,
+    var(--cut-in) 100%,
+    0 calc(100% - var(--cut-in))
+  );
+  background: var(--c1);
+}
+
+/* ---- RECTO ---- */
+.card__cover {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.card__cover-fallback {
+  position: absolute;
+  inset: 0;
+  opacity: 0.95;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--c1) 0 calc(22 * var(--k)),
+    var(--c3) calc(22 * var(--k)) calc(44 * var(--k)),
+    var(--c2) calc(44 * var(--k)) calc(66 * var(--k))
+  );
+}
+.card__scrim-side {
+  background: linear-gradient(
+    105deg,
+    rgba(4, 4, 6, 0.94) 0%,
+    rgba(4, 4, 6, 0.55) 32%,
+    rgba(4, 4, 6, 0) 58%
+  );
+}
+.card__rail {
+  position: relative;
+  width: calc(62 * var(--k));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(16 * var(--k)) 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(100deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.72) 100%);
+}
+.card__rail span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  letter-spacing: 0.14em;
+  writing-mode: vertical-rl;
+}
+.card__genre {
+  font-weight: 700;
+  color: var(--c2);
+}
+.card__serial {
+  color: rgba(255, 255, 255, 0.55);
+}
+.card__titleblock {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: calc(18 * var(--k)) calc(18 * var(--k)) calc(22 * var(--k));
+  gap: calc(10 * var(--k));
+  background: linear-gradient(
+    to top,
+    rgba(4, 4, 6, 0.9) 0%,
+    rgba(4, 4, 6, 0.75) 30%,
+    rgba(4, 4, 6, 0.3) 55%,
+    rgba(4, 4, 6, 0) 74%
+  );
+}
+.card__artist {
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(12 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+  opacity: 0.9;
+}
+.card__title {
+  font-size: calc(38 * var(--k));
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.035em;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 8px 30px rgba(0, 0, 0, 0.75);
+}
+/* Titres longs : on descend d'un cran pour rester dans le bloc. */
+.card__title--long {
+  font-size: calc(30 * var(--k));
+}
+.card__title--xlong {
+  font-size: calc(24 * var(--k));
+}
+.card__swatches {
+  display: flex;
+  gap: calc(6 * var(--k));
+  margin-top: calc(4 * var(--k));
+}
+.card__swatches i {
+  width: calc(26 * var(--k));
+  height: calc(4 * var(--k));
+}
+.card__meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---- VERSO ---- */
+.card__back-cover {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  mix-blend-mode: luminosity;
+  filter: blur(calc(16 * var(--k)));
+  transform: scale(1.25);
+}
+.card__back-tint {
+  background: var(--c2);
+  mix-blend-mode: color;
+  opacity: 0.5;
+}
+.card__back-scrim {
+  background: linear-gradient(180deg, rgba(5, 7, 11, 0.72), rgba(5, 7, 11, 0.93));
+}
+.card__back-edges {
+  background:
+    linear-gradient(to right, rgba(3, 4, 7, 0.5) 0%, rgba(3, 4, 7, 0) 16%),
+    linear-gradient(to left, rgba(3, 4, 7, 0.5) 0%, rgba(3, 4, 7, 0) 16%),
+    linear-gradient(to bottom, rgba(3, 4, 7, 0.5) 0%, rgba(3, 4, 7, 0) 14%),
+    linear-gradient(to top, rgba(3, 4, 7, 0.5) 0%, rgba(3, 4, 7, 0) 14%);
+}
+.card__backbody {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(20 * var(--k)) calc(20 * var(--k)) calc(18 * var(--k));
+}
+.card__backhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: calc(8 * var(--k));
+}
+.card__backhead-label {
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(12 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c2);
+}
+.card__count,
+.card__backfoot {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.55);
+}
+.card__tracks {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.card__track {
+  display: flex;
+  gap: calc(8 * var(--k));
+  align-items: center;
+  /*
+   * flex: 1 1 0 laisse les lignes se répartir la hauteur (aucun débordement à 20 titres),
+   * mais le plafond fige leur hauteur tant qu'il y a de la place : une tracklist courte
+   * garde le même interligne qu'une longue au lieu de s'étirer.
+   */
+  flex: 1 1 0;
+  max-height: calc(28 * var(--k));
+  min-height: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.card__track-n {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  color: var(--c2);
+  width: calc(15 * var(--k));
+}
+.card__track-name {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(12.5 * var(--k));
+  font-weight: 600;
+  line-height: 1.15;
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card__track-dur {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  color: rgba(255, 255, 255, 0.5);
+}
+/* > 15 titres : densité réduite */
+.card--dense .card__track-name {
+  font-size: calc(11 * var(--k));
+}
+.card--dense .card__track-n,
+.card--dense .card__track-dur {
+  font-size: calc(8 * var(--k));
+}
+.card__backfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: calc(8 * var(--k));
+  padding-top: calc(10 * var(--k));
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.62);
+}
+.card__backfoot span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

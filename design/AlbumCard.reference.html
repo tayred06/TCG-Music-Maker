@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlbumCard — référence recto/verso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800;900&family=Archivo+Narrow:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------------------------------------------------------------
+     Référence de design — carte TCG « Album », recto + verso.
+     Toutes les mesures dérivent de --w (largeur de carte).
+     Aperçu : --w: 340px. Impression 300 dpi : --w: 744px (63 mm).
+     --------------------------------------------------------------- */
+  :root {
+    --c1: #2c4a66;   /* dominante extraite */
+    --c2: #d8a423;   /* accent extrait */
+    --c3: #ece7dd;   /* clair extrait */
+    --w: 340px;
+    --h: calc(var(--w) * 88 / 63);
+    --k: calc(var(--w) / 340);          /* facteur d'échelle */
+    --cut-out: calc(30 * var(--k));
+    --cut-in: calc(25 * var(--k));
+    --edge: calc(7 * var(--k));
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 56px 48px; background: #0e0e10; color: #e8e6e3;
+    font-family: 'Archivo', system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  p.lede { margin: 0 0 40px; max-width: 70ch; color: #9a9aa4; font-size: 14px; line-height: 1.6; }
+  .row { display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start; }
+  .cardwrap { display: flex; flex-direction: column; gap: 14px; }
+  .cardwrap > span {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: .16em; color: #7a7a85;
+  }
+
+  /* Conteneur qui porte le tilt + l'ombre (drop-shadow suit le clip-path) */
+  .card {
+    width: var(--w); height: var(--h);
+    transform: perspective(1500px);
+    transition: transform .14s ease-out;
+    filter: drop-shadow(0 24px 34px rgba(0,0,0,.75));
+  }
+  .frame { position: relative; width: 100%; height: 100%; padding: var(--edge); }
+  .inner { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+
+  /* ---- Angles coupés : recto haut-gauche / bas-droite ---- */
+  .front .frame {
+    clip-path: polygon(var(--cut-out) 0, 100% 0, 100% calc(100% - var(--cut-out)),
+                       calc(100% - var(--cut-out)) 100%, 0 100%, 0 var(--cut-out));
+    background: linear-gradient(135deg, var(--c1), var(--c3) 50%, var(--c2));
+  }
+  .front .inner {
+    clip-path: polygon(var(--cut-in) 0, 100% 0, 100% calc(100% - var(--cut-in)),
+                       calc(100% - var(--cut-in)) 100%, 0 100%, 0 var(--cut-in));
+    background: #08080a; display: flex;
+  }
+  /* ---- Angles coupés inversés : verso haut-droite / bas-gauche ---- */
+  .back .frame {
+    clip-path: polygon(0 0, calc(100% - var(--cut-out)) 0, 100% var(--cut-out), 100% 100%,
+                       var(--cut-out) 100%, 0 calc(100% - var(--cut-out)));
+    background: linear-gradient(135deg, var(--c1), var(--c2) 70%);
+  }
+  .back .inner {
+    clip-path: polygon(0 0, calc(100% - var(--cut-in)) 0, 100% var(--cut-in), 100% 100%,
+                       var(--cut-in) 100%, 0 calc(100% - var(--cut-in)));
+    background: var(--c1);
+  }
+
+  /* ---- RECTO ---- */
+  .cover { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .cover-fallback {
+    position: absolute; inset: 0; opacity: .95;
+    background: repeating-linear-gradient(45deg, var(--c1) 0 22px, var(--c3) 22px 44px, var(--c2) 44px 66px);
+  }
+  .scrim-side { background: linear-gradient(105deg, rgba(4,4,6,.94) 0%, rgba(4,4,6,.55) 32%, rgba(4,4,6,0) 58%); }
+  .rail {
+    position: relative; width: calc(62 * var(--k));
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: calc(16 * var(--k)) 0;
+    border-right: 1px solid rgba(255,255,255,.12);
+    background: linear-gradient(100deg, rgba(3,4,7,.9) 0%, rgba(3,4,7,.72) 100%);
+  }
+  .rail span {
+    font-family: 'JetBrains Mono', monospace; font-size: calc(9 * var(--k));
+    letter-spacing: .14em; writing-mode: vertical-rl;
+  }
+  .rail .genre { font-weight: 700; color: var(--c2); }
+  .rail .serial { color: rgba(255,255,255,.55); }
+  .titleblock {
+    position: relative; flex: 1;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: calc(18 * var(--k)) calc(18 * var(--k)) calc(22 * var(--k));
+    gap: calc(10 * var(--k));
+    background: linear-gradient(to top, rgba(4,4,6,.9) 0%, rgba(4,4,6,.75) 30%,
+                rgba(4,4,6,.3) 55%, rgba(4,4,6,0) 74%);
+  }
+  .artist {
+    font-family: 'Archivo Narrow', sans-serif; font-size: calc(12 * var(--k));
+    font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+    color: #fff; opacity: .9;
+  }
+  .title {
+    font-size: calc(38 * var(--k)); font-weight: 900; line-height: .88;
+    letter-spacing: -.035em; color: #fff; text-wrap: balance;
+    text-shadow: 0 2px 10px rgba(0,0,0,.9), 0 8px 30px rgba(0,0,0,.75);
+  }
+  .swatches { display: flex; gap: calc(6 * var(--k)); margin-top: calc(4 * var(--k)); }
+  .swatches i { width: calc(26 * var(--k)); height: calc(4 * var(--k)); }
+  .meta {
+    font-family: 'JetBrains Mono', monospace; font-size: calc(9 * var(--k));
+    letter-spacing: .12em; color: rgba(255,255,255,.6);
+  }
+
+  /* ---- VERSO ---- */
+  .back-cover {
+    position: absolute; inset: 0; background-size: cover; background-position: center;
+    mix-blend-mode: luminosity; filter: blur(calc(16 * var(--k))); transform: scale(1.25);
+  }
+  .back-tint { background: var(--c2); mix-blend-mode: color; opacity: .5; }
+  .back-scrim { background: linear-gradient(180deg, rgba(5,7,11,.72), rgba(5,7,11,.93)); }
+  .back-edges {
+    background:
+      linear-gradient(to right, rgba(3,4,7,.5) 0%, rgba(3,4,7,0) 16%),
+      linear-gradient(to left,  rgba(3,4,7,.5) 0%, rgba(3,4,7,0) 16%),
+      linear-gradient(to bottom,rgba(3,4,7,.5) 0%, rgba(3,4,7,0) 14%),
+      linear-gradient(to top,   rgba(3,4,7,.5) 0%, rgba(3,4,7,0) 14%);
+  }
+  .backbody {
+    position: relative; height: 100%; display: flex; flex-direction: column;
+    padding: calc(20 * var(--k)) calc(20 * var(--k)) calc(18 * var(--k));
+  }
+  .backhead {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: calc(8 * var(--k));
+  }
+  .backhead .label {
+    font-family: 'Archivo Narrow', sans-serif; font-size: calc(12 * var(--k));
+    font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--c2);
+  }
+  .backhead .count,
+  .backfoot {
+    font-family: 'JetBrains Mono', monospace; font-size: calc(9 * var(--k));
+    letter-spacing: .12em; color: rgba(255,255,255,.55);
+  }
+  .tracks { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .track {
+    display: flex; gap: calc(8 * var(--k)); align-items: baseline;
+    flex: 1 1 0; min-height: 0;                     /* clé : répartition de la hauteur */
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .track .n {
+    font-family: 'JetBrains Mono', monospace; font-size: calc(9 * var(--k));
+    color: var(--c2); width: calc(15 * var(--k));
+  }
+  .track .name {
+    flex: 1 1 0%; min-width: 0;
+    font-family: 'Archivo Narrow', sans-serif; font-size: calc(12.5 * var(--k));
+    font-weight: 600; line-height: 1.15; color: rgba(255,255,255,.94);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .track .dur {
+    font-family: 'JetBrains Mono', monospace; font-size: calc(9 * var(--k));
+    color: rgba(255,255,255,.5);
+  }
+  /* > 15 titres : densité réduite */
+  .dense .track .name { font-size: calc(11 * var(--k)); }
+  .dense .track .n, .dense .track .dur { font-size: calc(8 * var(--k)); }
+  .backfoot {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: calc(10 * var(--k));
+    border-top: 1px solid rgba(255,255,255,.2);
+    color: rgba(255,255,255,.62);
+  }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    h1, p.lede, .cardwrap > span { display: none; }
+    .card { filter: none; transform: none; }
+  }
+</style>
+</head>
+<body>
+<h1>AlbumCard — référence recto / verso</h1>
+<p class="lede">Composant isolé, sans dépendance. Les données sont en haut du script ; toutes les mesures
+dérivent de <code>--w</code>. Survoler une carte pour voir le tilt.</p>
+
+<div class="row" id="root"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   Données d'une carte — c'est le contrat d'entrée du composant.
+   ------------------------------------------------------------------ */
+const CARD = {
+  title:  "Double Hélice 3",
+  artist: "Caballero & JeanJass",
+  genre:  "HIP-HOP",
+  year:   "2018",
+  label:  "Back In The Dayz",
+  serial: "003/150",
+  coverUrl: "uploads/images.jpg",
+  colors: ["#2c4a66", "#d8a423", "#ece7dd"],
+  tracks: [
+    { name: "Forcing", duration: "3:00" },
+    { name: "Le Monde A Changé", duration: "3:16" },
+    { name: "Incroyaux", duration: "4:20" },
+    { name: "Clonez Moi", duration: "3:04" },
+    { name: "A2", duration: "3:37" },
+    { name: "Californie", duration: "4:19" },
+    { name: "ALZ", duration: "4:03" },
+    { name: "Pepsi", duration: "3:41" },
+    { name: "Toujours Les Mêmes", duration: "4:23" },
+    { name: "Dégueulasse", duration: "3:27" },
+    { name: "BAE", duration: "3:33" },
+    { name: "Bonne Chance", duration: "3:25" },
+    { name: "La Lettre Part.2", duration: "3:26" }
+  ]
+};
+
+const pad = i => String(i + 1).padStart(2, "0");
+const runtime = tracks => Math.round(tracks.reduce(function (s, t) {
+  const parts = t.duration.split(":");
+  return s + Number(parts[0]) * 60 + Number(parts[1]);
+}, 0) / 60) + " min";
+
+/* Tilt 3D (aperçu écran uniquement) */
+function tilt(card) {
+  card.addEventListener("mousemove", function (e) {
+    const r = card.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    card.style.transform = "perspective(1500px) rotateY(" + ((px - 0.5) * 15) + "deg) rotateX("
+      + (-(py - 0.5) * 15) + "deg) translateY(-8px) scale(1.03)";
+  });
+  card.addEventListener("mouseleave", function () {
+    card.style.transform = "perspective(1500px)";
+  });
+}
+
+function palette(c) {
+  return "--c1:" + c.colors[0] + ";--c2:" + c.colors[1] + ";--c3:" + c.colors[2];
+}
+
+function front(c) {
+  const cover = c.coverUrl
+    ? '<div class="cover" style="background-image:url(\'' + c.coverUrl + '\')"></div>'
+    : '<div class="cover-fallback"></div>';
+  return '<div class="card front" style="' + palette(c) + '">'
+    + '<div class="frame"><div class="inner">'
+    + cover
+    + '<div class="layer scrim-side"></div>'
+    + '<div class="rail">'
+    +   '<span class="genre">' + c.genre + '</span>'
+    +   '<span class="serial">' + c.serial + '</span>'
+    + '</div>'
+    + '<div class="titleblock">'
+    +   '<div class="artist">' + c.artist + '</div>'
+    +   '<div class="title">' + c.title + '</div>'
+    +   '<div class="swatches">'
+    +     '<i style="background:' + c.colors[0] + '"></i>'
+    +     '<i style="background:' + c.colors[1] + '"></i>'
+    +     '<i style="background:' + c.colors[2] + '"></i>'
+    +   '</div>'
+    +   '<div class="meta">' + c.year + ' · ' + c.label + '</div>'
+    + '</div>'
+    + '</div></div></div>';
+}
+
+function back(c) {
+  const dense = c.tracks.length > 15 ? " dense" : "";
+  const rows = c.tracks.map(function (t, i) {
+    return '<div class="track">'
+      + '<span class="n">' + pad(i) + '</span>'
+      + '<span class="name">' + t.name + '</span>'
+      + '<span class="dur">' + t.duration + '</span>'
+      + '</div>';
+  }).join("");
+  return '<div class="card back' + dense + '" style="' + palette(c) + '">'
+    + '<div class="frame"><div class="inner">'
+    + '<div class="back-cover" style="background-image:url(\'' + c.coverUrl + '\')"></div>'
+    + '<div class="layer back-tint"></div>'
+    + '<div class="layer back-scrim"></div>'
+    + '<div class="layer back-edges"></div>'
+    + '<div class="backbody">'
+    +   '<div class="backhead">'
+    +     '<span class="label">Tracklist</span>'
+    +     '<span class="count">' + c.tracks.length + ' titres</span>'
+    +   '</div>'
+    +   '<div class="tracks">' + rows + '</div>'
+    +   '<div class="backfoot">'
+    +     '<span>' + c.artist + '</span>'
+    +     '<span>' + runtime(c.tracks) + ' · ' + c.serial + '</span>'
+    +   '</div>'
+    + '</div>'
+    + '</div></div></div>';
+}
+
+document.getElementById("root").innerHTML =
+  '<div class="cardwrap"><span>RECTO</span>' + front(CARD) + '</div>'
+  + '<div class="cardwrap"><span>VERSO</span>' + back(CARD) + '</div>';
+Array.prototype.forEach.call(document.querySelectorAll(".card"), tilt);
+</script>
+</body>
+</html>
