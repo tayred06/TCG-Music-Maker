@@ -1,5 +1,32 @@
 @import 'tailwindcss';
 
+/* ---------------------------------------------------------------
+   Interface — « studio sombre ».
+   Surfaces stratifiées + un accent unique, dérivé de la palette de
+   la carte en cours d'édition (voir lib/accent.ts). Tout ce qui est
+   coloré dans l'UI vient de la carte : l'app est son prolongement.
+   --------------------------------------------------------------- */
+:root {
+  --bg: #0a0a0d;
+  --surface-1: #101014;
+  --surface-2: #17171d;
+  --surface-3: #1f1f27;
+
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.14);
+
+  --text: #ededf0;
+  --text-2: #a1a1aa;
+  --text-3: #6b6b76;
+
+  /* Valeurs de repli avant qu'une carte ne soit chargée. */
+  --accent: #d8a423;
+  --accent-rgb: 216 164 35;
+  --glow-1: #2c4a66;
+  --glow-2: #d8a423;
+  --glow-3: #ece7dd;
+}
+
 html,
 body,
 #root {
@@ -9,5 +36,341 @@ body,
 body {
   margin: 0;
   font-family: 'Archivo', system-ui, sans-serif;
-  background: #0a0a0a;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Barres de défilement discrètes, dans le ton des surfaces. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 99px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #33333f;
+  background-clip: content-box;
+}
+
+@layer components {
+  /* ---- Surfaces ---- */
+  .panel {
+    background: var(--surface-1);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .panel--inset {
+    background: rgb(0 0 0 / 0.35);
+  }
+
+  /* ---- Typo de service ---- */
+  .eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ---- Boutons ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      transform 0.1s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--surface-3);
+    border-color: rgb(var(--accent-rgb) / 0.5);
+    color: var(--text);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Action principale : remplie à l'accent de la carte. */
+  .btn--primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: #0a0a0d;
+  }
+  .btn--primary:hover:not(:disabled) {
+    background: var(--accent);
+    border-color: transparent;
+    color: #0a0a0d;
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.22);
+  }
+
+  /* Lien d'action secondaire, sans chrome. Utilisable seul, sans `.btn`. */
+  .btn--link {
+    display: inline-flex;
+    align-items: center;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .btn--link:hover:not(:disabled) {
+    background: none;
+    border: 0;
+    color: var(--accent);
+  }
+  .btn--link:disabled {
+    opacity: 0.4;
+  }
+
+  .btn--danger:hover:not(:disabled) {
+    border-color: rgb(248 113 113 / 0.5);
+    color: #fca5a5;
+  }
+
+  /* Bouton icône carré (réordonner, supprimer une piste…). */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--text-3);
+    cursor: pointer;
+    transition:
+      background 0.12s,
+      color 0.12s;
+  }
+  .icon-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  /* ---- Champs ---- */
+  .field {
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: rgb(0 0 0 / 0.35);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  textarea.field {
+    height: auto;
+    padding: 8px 9px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .field::placeholder {
+    color: var(--text-3);
+  }
+  .field:focus {
+    border-color: rgb(var(--accent-rgb) / 0.7);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.14);
+  }
+
+  /* ---- Onglets ---- */
+  .tab {
+    position: relative;
+    padding: 10px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .tab:hover {
+    color: var(--text-2);
+  }
+  .tab[aria-selected='true'] {
+    color: var(--text);
+  }
+  /* Le soulignement actif porte l'accent — seul repère coloré de la barre. */
+  .tab[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 8px -1px 8px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.6);
+  }
+
+  /* ---- Entrée de la liste des cartes ---- */
+  .card-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px 7px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text-2);
+    transition:
+      background 0.14s,
+      color 0.14s;
+  }
+  .card-row:hover {
+    background: var(--surface-1);
+  }
+  .card-row[data-active='true'] {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  /* Liseré vertical à l'accent de LA carte de la ligne (pas de la carte courante). */
+  .card-row[data-active='true']::before {
+    content: '';
+    position: absolute;
+    inset: 6px auto 6px 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--row-accent, var(--accent));
+  }
+
+  /* ---- Case à cocher ---- */
+  .check {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: rgb(0 0 0 / 0.4);
+    cursor: pointer;
+    transition:
+      background 0.14s,
+      border-color 0.14s;
+  }
+  .check:hover {
+    border-color: var(--text-3);
+  }
+  .check:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .check:checked::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #0a0a0d;
+    clip-path: polygon(19% 47%, 40% 68%, 81% 27%, 88% 34%, 40% 82%, 12% 54%);
+  }
+  .check:focus-visible {
+    outline: 2px solid rgb(var(--accent-rgb) / 0.6);
+    outline-offset: 2px;
+  }
+
+  /* ---- Curseur (zoom du cadrage) ---- */
+  .slider {
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--surface-3);
+    outline: none;
+    cursor: pointer;
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 99px;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
+  }
+  .slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 99px;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+  }
+
+  /* ---- Nuancier de la palette ---- */
+  .swatch {
+    width: 100%;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .swatch::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .swatch::-webkit-color-swatch {
+    border: none;
+  }
+  .swatch::-moz-color-swatch {
+    border: none;
+  }
+}
+
+/* Halo diffus derrière l'aperçu : les 3 couleurs de la carte, très étalées.
+   Repeint à chaque changement de palette, d'où la transition longue. */
+.stage-glow {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  filter: blur(90px);
+  opacity: 0.3;
+  transition: background 0.5s ease;
+  background:
+    radial-gradient(38% 42% at 26% 32%, var(--glow-1) 0%, transparent 70%),
+    radial-gradient(34% 38% at 74% 62%, var(--glow-2) 0%, transparent 70%),
+    radial-gradient(28% 30% at 52% 84%, var(--glow-3) 0%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }

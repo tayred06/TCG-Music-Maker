@@ -23,15 +23,52 @@ type Props = {
 
 const BOX_W = 168
 const BOX_H = Math.round((BOX_W * 88) / 63)
+/** Filet de sécurité pour les gestes qui n'émettent pas d'événement de fin exploitable. */
+const IDLE = 200
+
+type Framing = { coverOffset: Offset; coverZoom: number }
 
 export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ x: number; y: number } | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sampler, setSampler] = useState<Sampler | null>(null)
   const [hoverColor, setHoverColor] = useState<string | null>(null)
+  /**
+   * Le cadrage vit en local pendant le geste. Chaque remontée vers la carte repeint
+   * les deux aperçus — flou et ombre portée compris — et réécrit la base : on ne la
+   * fait qu'une fois le geste terminé.
+   */
+  const [draft, setDraft] = useState<Framing | null>(null)
 
-  const offset = offsetOf(card)
-  const zoom = zoomOf(card)
+  const offset = draft?.coverOffset ?? offsetOf(card)
+  const zoom = draft?.coverZoom ?? zoomOf(card)
+
+  const clearTimer = () => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+  }
+
+  const commit = (next: Framing) => {
+    clearTimer()
+    setDraft(null)
+    onChange(next)
+  }
+
+  /** Aperçu immédiat en local, remontée différée si aucun événement de fin n'arrive. */
+  const preview = (next: Framing) => {
+    setDraft(next)
+    clearTimer()
+    timerRef.current = setTimeout(() => commit(next), IDLE)
+  }
+
+  // Changer de carte abandonne le cadrage en cours : le reporter viserait la nouvelle.
+  useEffect(() => {
+    return () => {
+      clearTimer()
+      setDraft(null)
+    }
+  }, [card.id])
 
   useEffect(() => {
     if (!card.coverUrl) {
@@ -74,7 +111,7 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
     const start = dragRef.current
     if (!start) return
     const rect = e.currentTarget.getBoundingClientRect()
-    onChange({
+    preview({
       coverOffset: panBy(
         offset,
         e.clientX - start.x,
@@ -83,15 +120,18 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
         rect.height,
         zoom,
       ),
+      coverZoom: zoom,
     })
     dragRef.current = { x: e.clientX, y: e.clientY }
   }
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const wasDragging = dragRef.current !== null
     dragRef.current = null
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
+    if (wasDragging && draft) commit(draft)
   }
 
   const { left, top, size } = imageOrigin(BOX_W, BOX_H, zoom, offset)
@@ -108,7 +148,7 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
           setHoverColor(null)
         }}
         style={{ width: BOX_W, height: BOX_H }}
-        className={`relative shrink-0 touch-none overflow-hidden rounded ring-1 ring-neutral-700 ${
+        className={`relative shrink-0 touch-none overflow-hidden rounded-lg ring-1 ring-[var(--line-strong)] ${
           picking !== null ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
@@ -123,41 +163,47 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
         <div className="pointer-events-none absolute inset-[6%] border border-dashed border-white/30" />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-        <label className="space-y-1">
-          <span className="block text-[11px] text-neutral-400">Zoom {zoom.toFixed(2)}×</span>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+        <label className="space-y-2">
+          <span className="eyebrow flex items-baseline justify-between">
+            Zoom
+            <span className="mono text-[var(--text-2)]">{zoom.toFixed(2)}×</span>
+          </span>
           <input
             type="range"
             min={MIN_ZOOM}
             max={MAX_ZOOM}
             step={0.01}
             value={zoom}
-            onChange={(e) => onChange({ coverZoom: Number(e.target.value) })}
-            className="w-full"
+            onChange={(e) => preview({ coverOffset: offset, coverZoom: Number(e.target.value) })}
+            onPointerUp={() => draft && commit(draft)}
+            onKeyUp={() => draft && commit(draft)}
+            onBlur={() => draft && commit(draft)}
+            className="slider"
           />
         </label>
 
         <button
           type="button"
-          onClick={() => onChange({ coverOffset: DEFAULT_OFFSET, coverZoom: MIN_ZOOM })}
-          className="self-start text-xs text-neutral-400 underline underline-offset-2 hover:text-neutral-200"
+          onClick={() => commit({ coverOffset: DEFAULT_OFFSET, coverZoom: MIN_ZOOM })}
+          className="btn--link self-start"
         >
           Recentrer
         </button>
 
-        <p className="text-[11px] leading-snug text-neutral-500">
+        <p className="text-[11px] leading-snug text-[var(--text-3)]">
           {picking !== null
             ? 'Clique sur la pochette pour prélever la couleur.'
             : 'Glisse la pochette pour choisir le cadrage.'}
         </p>
 
         {picking !== null && hoverColor && (
-          <span className="flex items-center gap-2 font-mono text-[11px] text-neutral-300">
+          <span className="mono flex items-center gap-2 text-[var(--text-2)]">
             <i
               className="inline-block h-4 w-4 rounded-sm ring-1 ring-white/20"
               style={{ background: hoverColor }}
             />
-            {hoverColor}
+            {hoverColor.toUpperCase()}
           </span>
         )}
       </div>

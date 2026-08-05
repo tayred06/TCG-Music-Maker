@@ -114,14 +114,6 @@
     var(--c2) calc(44 * var(--k)) calc(66 * var(--k))
   );
 }
-.card__scrim-side {
-  background: linear-gradient(
-    105deg,
-    rgba(4, 4, 6, 0.94) 0%,
-    rgba(4, 4, 6, 0.55) 32%,
-    rgba(4, 4, 6, 0) 58%
-  );
-}
 .card__rail {
   position: relative;
   width: calc(62 * var(--k));
@@ -131,7 +123,18 @@
   justify-content: space-between;
   padding: calc(16 * var(--k)) 0;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(100deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.72) 100%);
+  /*
+   * Bande à la dominante de la palette (--scrim, posé par AlbumCardView), translucide
+   * et dégradée de haut en bas — la pochette transparaît d'autant plus qu'on descend.
+   * Le dégradé reste borné à la bande : bord franc à droite, rien ne déborde sur l'image.
+   * Le repli « 3 4 7 » est le noir d'origine — retirer --scrim des variables suffit
+   * à revenir au rendu neutre, sans toucher à cette feuille.
+   */
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--scrim, 3 4 7) / 0.9) 0%,
+    rgb(var(--scrim, 3 4 7) / 0.72) 100%
+  );
 }
 .card__rail span {
   font-family: 'JetBrains Mono', monospace;
@@ -155,12 +158,17 @@
   justify-content: flex-end;
   padding: calc(18 * var(--k)) calc(18 * var(--k)) calc(22 * var(--k));
   gap: calc(10 * var(--k));
+  /*
+   * Dans la continuité du rail : même teinte (--scrim) et même opacité de départ (0.72)
+   * que le bas de la bande, pour qu'aucune marche ne se voie dans l'angle bas-gauche
+   * où les deux dégradés se rejoignent. Il remonte ensuite jusqu'à disparaître.
+   */
   background: linear-gradient(
     to top,
-    rgba(4, 4, 6, 0.9) 0%,
-    rgba(4, 4, 6, 0.75) 30%,
-    rgba(4, 4, 6, 0.3) 55%,
-    rgba(4, 4, 6, 0) 74%
+    rgb(var(--scrim, 4 4 6) / 0.72) 0%,
+    rgb(var(--scrim, 4 4 6) / 0.62) 30%,
+    rgb(var(--scrim, 4 4 6) / 0.26) 55%,
+    rgb(var(--scrim, 4 4 6) / 0) 74%
   );
 }
 .card__artist {
@@ -249,7 +257,8 @@
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--c2);
+  /* --ink : l'accent, ou la couleur claire si l'accent ne tient pas sur le fond du verso. */
+  color: var(--ink, var(--c2));
 }
 .card__count,
 .card__backfoot {
@@ -281,7 +290,7 @@
 .card__track-n {
   font-family: 'JetBrains Mono', monospace;
   font-size: calc(9 * var(--k));
-  color: var(--c2);
+  color: var(--ink, var(--c2));
   width: calc(15 * var(--k));
 }
 .card__track-name {

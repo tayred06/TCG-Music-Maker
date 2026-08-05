@@ -1,7 +1,8 @@
-import { useCallback, useRef, type CSSProperties } from 'react'
+import { memo, useCallback, useRef, type CSSProperties } from 'react'
 import type { AlbumCard } from '../types'
 import { runtime, trackNumber } from '../lib/duration'
 import { coverStyle } from '../lib/framing'
+import { backInk, frontScrim } from '../lib/accent'
 import './card.css'
 
 type Face = 'front' | 'back'
@@ -20,6 +21,8 @@ const paletteVars = (card: AlbumCard): CSSProperties =>
     '--c1': card.colors[0],
     '--c2': card.colors[1],
     '--c3': card.colors[2],
+    '--ink': backInk(card.colors),
+    '--scrim': frontScrim(card.colors),
   }) as CSSProperties
 
 function titleClass(title: string): string {
@@ -28,7 +31,16 @@ function titleClass(title: string): string {
   return 'card__title'
 }
 
-export function AlbumCardView({ card, face, width, interactive = false }: Props) {
+/**
+ * Mémoïsé : sans ça, le moindre re-render de l'app relancerait le rendu — donc le
+ * repeint — des deux aperçus, et `useDeferredValue` en amont ne servirait à rien.
+ */
+export const AlbumCardView = memo(function AlbumCardView({
+  card,
+  face,
+  width,
+  interactive = false,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null)
 
   const onMove = useCallback(
@@ -73,7 +85,7 @@ export function AlbumCardView({ card, face, width, interactive = false }: Props)
       </div>
     </div>
   )
-}
+})
 
 function FrontFace({ card }: { card: AlbumCard }) {
   return (
@@ -83,8 +95,6 @@ function FrontFace({ card }: { card: AlbumCard }) {
       ) : (
         <div className="card__cover-fallback" />
       )}
-      <div className="card__layer card__scrim-side" />
-
       <div className="card__rail">
         <span className="card__genre">{card.genre}</span>
         <span className="card__serial">{card.serial}</span>

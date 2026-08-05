@@ -1,17 +1,12 @@
 import type { Track } from '../types'
+import type { ImportedAlbum, MediaHit } from './media'
 
 const API = 'https://itunes.apple.com'
 
-export type AlbumHit = {
+export type AlbumHit = MediaHit & {
   collectionId: number
-  title: string
-  artist: string
-  year: string
   genre: string
   label: string
-  trackCount: number
-  /** Vignette 100 px pour la liste de résultats */
-  thumbUrl: string
   /** Pochette pleine résolution, dérivée de la vignette */
   coverUrl: string
 }
@@ -61,18 +56,21 @@ function msToDuration(ms: number | undefined): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-function toHit(a: RawAlbum): AlbumHit {
-  return {
+function toHit(a: RawAlbum, country: string): AlbumHit {
+  const hit: AlbumHit = {
+    key: String(a.collectionId),
     collectionId: a.collectionId,
     title: a.collectionName,
     artist: a.artistName,
     year: a.releaseDate?.slice(0, 4) ?? '',
     genre: (a.primaryGenreName ?? '').toUpperCase(),
     label: parseLabel(a.copyright),
-    trackCount: a.trackCount ?? 0,
+    count: a.trackCount ?? 0,
     thumbUrl: a.artworkUrl100 ?? '',
     coverUrl: artworkAt(a.artworkUrl100, 2000),
+    resolve: () => resolveAlbum(hit, country),
   }
+  return hit
 }
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -117,7 +115,7 @@ async function albumsByArtist(
 ): Promise<AlbumHit[]> {
   const url = `${API}/lookup?id=${artistId}&entity=album&limit=200&country=${country}`
   const data = await getJson<{ results: RawAlbum[] }>(url, signal)
-  return data.results.filter((r) => r.wrapperType === 'collection').map(toHit)
+  return data.results.filter((r) => r.wrapperType === 'collection').map((r) => toHit(r, country))
 }
 
 /**
@@ -139,7 +137,7 @@ export async function searchAlbums(
       `${API}/search?term=${q}&entity=album&limit=12&country=${country}`,
       signal,
     )
-      .then((d) => d.results.filter((r) => r.collectionId).map(toHit))
+      .then((d) => d.results.filter((r) => r.collectionId).map((r) => toHit(r, country)))
       .catch(rethrowIfAborted) as Promise<AlbumHit[]>,
     getJson<{ results: RawArtist[] }>(
       `${API}/search?term=${q}&entity=musicArtist&limit=3&country=${country}`,
@@ -160,7 +158,7 @@ export async function searchAlbums(
   // on dédoublonne sur artiste + titre + nombre de titres, pas sur l'id.
   const unique = new Map<string, AlbumHit>()
   for (const hit of [...byAlbum, ...discographies.flat()]) {
-    const key = `${normalize(hit.artist)}|${normalize(hit.title)}|${hit.trackCount}`
+    const key = `${normalize(hit.artist)}|${normalize(hit.title)}|${hit.count}`
     if (!unique.has(key)) unique.set(key, hit)
   }
 
@@ -171,13 +169,13 @@ export async function searchAlbums(
       (a, b) =>
         b.s - a.s ||
         Number(isSingle(a.hit)) - Number(isSingle(b.hit)) ||
-        b.hit.trackCount - a.hit.trackCount,
+        b.hit.count - a.hit.count,
     )
     .slice(0, 20)
     .map(({ hit }) => hit)
 }
 
-export async function fetchTracks(collectionId: number, country = 'FR'): Promise<Track[]> {
+async function fetchTracks(collectionId: number, country: string): Promise<Track[]> {
   const url = `${API}/lookup?id=${collectionId}&entity=song&limit=200&country=${country}`
   const data = await getJson<{ results: RawTrack[] }>(url)
   return data.results
@@ -190,9 +188,15 @@ export async function fetchTracks(collectionId: number, country = 'FR'): Promise
     .map((r) => ({ name: r.trackName as string, duration: msToDuration(r.trackTimeMillis) }))
 }
 
-/** Télécharge la pochette pleine résolution en Blob (mzstatic autorise le CORS). */
-export async function fetchCover(coverUrl: string): Promise<Blob> {
-  const res = await fetch(coverUrl)
-  if (!res.ok) throw new Error(`Pochette indisponible (${res.status})`)
-  return res.blob()
+/** La recherche ne rend pas les titres : ils demandent un `lookup` sur l'album choisi. */
+async function resolveAlbum(hit: AlbumHit, country: string): Promise<ImportedAlbum> {
+  return {
+    title: hit.title,
+    artist: hit.artist,
+    genre: hit.genre,
+    year: hit.year,
+    label: hit.label,
+    tracks: await fetchTracks(hit.collectionId, country),
+    coverUrls: [hit.coverUrl],
+  }
 }

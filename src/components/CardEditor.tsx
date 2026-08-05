@@ -3,9 +3,9 @@ import type { AlbumCard, Palette } from '../types'
 import { readCoverFile } from '../lib/image'
 import { extractPalette } from '../lib/palette'
 import { DEFAULT_OFFSET, MIN_ZOOM, visibleCrop } from '../lib/framing'
-import type { AlbumHit } from '../lib/itunes'
-import { fetchCover, fetchTracks } from '../lib/itunes'
-import { AlbumSearch } from './AlbumSearch'
+import type { MediaHit } from '../lib/media'
+import { fetchCover } from '../lib/media'
+import { MediaSearch } from './MediaSearch'
 import { CoverFraming } from './CoverFraming'
 import { TrackEditor } from './TrackEditor'
 
@@ -27,6 +27,7 @@ type TabId = (typeof TABS)[number]['id']
 export function CardEditor({ card, onChange, onDelete }: Props) {
   const [tab, setTab] = useState<TabId>('album')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState<number | null>(null)
@@ -69,33 +70,38 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
   }
 
   /**
-   * Import iTunes : remplit tout sauf le numéro de série,
-   * propre à l'exemplaire physique et jamais fourni par l'API.
+   * Import iTunes ou YouTube : remplit tout sauf le numéro de série,
+   * propre à l'exemplaire physique et jamais fourni par une API.
    */
-  const importAlbum = async (hit: AlbumHit) => {
+  const importMedia = async (hit: MediaHit) => {
     setImporting(true)
     setError(null)
+    setNotice(null)
     try {
-      const tracks = await fetchTracks(hit.collectionId)
-      const coverUrl = await readCoverFile(await fetchCover(hit.coverUrl))
-      const framed = { ...card, coverUrl, coverOffset: DEFAULT_OFFSET, coverZoom: MIN_ZOOM }
-      const colors = card.colorsLocked
-        ? card.colors
-        : await extractPalette(coverUrl, visibleCrop(framed))
+      const album = await hit.resolve()
+      // Un live YouTube en cours n'a pas de vignette figée : les métadonnées valent
+      // d'être importées quand même, la pochette se choisit alors à la main.
+      const blob = await fetchCover(album.coverUrls).catch(() => null)
+      const cover = blob
+        ? { coverUrl: await readCoverFile(blob), coverOffset: DEFAULT_OFFSET, coverZoom: MIN_ZOOM }
+        : null
+      const colors =
+        cover && !card.colorsLocked
+          ? await extractPalette(cover.coverUrl, visibleCrop({ ...card, ...cover }))
+          : card.colors
       patch({
-        title: hit.title,
-        artist: hit.artist,
-        genre: hit.genre,
-        year: hit.year,
-        label: hit.label,
-        coverUrl,
+        title: album.title,
+        artist: album.artist,
+        genre: album.genre,
+        year: album.year,
+        label: album.label,
         colors,
-        coverOffset: DEFAULT_OFFSET,
-        coverZoom: MIN_ZOOM,
-        tracks: tracks.length ? tracks : card.tracks,
+        ...cover,
+        tracks: album.tracks.length ? album.tracks : card.tracks,
       })
+      if (!cover) setNotice('Métadonnées importées — pochette indisponible, à choisir à la main.')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Import iTunes impossible')
+      setError(e instanceof Error ? e.message : 'Import impossible')
     } finally {
       setImporting(false)
     }
@@ -109,64 +115,74 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <nav className="flex shrink-0 gap-1 border-b border-neutral-800 px-3">
+      <nav
+        role="tablist"
+        className="flex shrink-0 gap-1 border-b border-[var(--line)] px-3"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
+            role="tab"
+            aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold tracking-wide uppercase ${
-              tab === t.id
-                ? 'border-neutral-200 text-neutral-100'
-                : 'border-transparent text-neutral-500 hover:text-neutral-300'
-            }`}
+            className="tab"
           >
             {t.label}
             {t.id === 'titres' && (
-              <span className="ml-1.5 font-mono text-[10px] text-neutral-500">
-                {card.tracks.length}
-              </span>
+              <span className="mono ml-1.5 text-[var(--text-3)]">{card.tracks.length}</span>
             )}
           </button>
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        {error && <p className="text-xs text-red-400">{error}</p>}
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+        {error && (
+          <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            {notice}
+          </p>
+        )}
 
         {tab === 'album' && (
           <>
-            <AlbumSearch onPick={(hit) => void importAlbum(hit)} importing={importing} />
-            <div className="grid grid-cols-2 gap-3">
-              <Field
-                label="Titre de l'album"
-                value={card.title}
-                onChange={(v) => patch({ title: v })}
-              />
-              <Field label="Artiste" value={card.artist} onChange={(v) => patch({ artist: v })} />
-              <Field
-                label="Genre"
-                value={card.genre}
-                onChange={(v) => patch({ genre: v.toUpperCase() })}
-              />
-              <Field label="Année" value={card.year} onChange={(v) => patch({ year: v })} />
-              <Field label="Label" value={card.label} onChange={(v) => patch({ label: v })} />
-              <Field
-                label="Numéro de série"
-                value={card.serial}
-                placeholder="003/150"
-                onChange={(v) => patch({ serial: v })}
-              />
-            </div>
+            <MediaSearch onPick={(hit) => void importMedia(hit)} importing={importing} />
+            <Section title="Métadonnées">
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label="Titre de l'album"
+                  value={card.title}
+                  onChange={(v) => patch({ title: v })}
+                />
+                <Field label="Artiste" value={card.artist} onChange={(v) => patch({ artist: v })} />
+                <Field
+                  label="Genre"
+                  value={card.genre}
+                  onChange={(v) => patch({ genre: v.toUpperCase() })}
+                />
+                <Field label="Année" value={card.year} onChange={(v) => patch({ year: v })} />
+                <Field label="Label" value={card.label} onChange={(v) => patch({ label: v })} />
+                <Field
+                  label="Numéro de série"
+                  value={card.serial}
+                  placeholder="003/150"
+                  onChange={(v) => patch({ serial: v })}
+                />
+              </div>
+            </Section>
           </>
         )}
 
         {tab === 'visuel' && (
           <>
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Pochette</Label>
-                <label className="cursor-pointer text-xs text-neutral-400 underline underline-offset-2 hover:text-neutral-200">
+            <Section
+              title="Pochette"
+              action={
+                <label className="btn--link cursor-pointer">
                   {card.coverUrl ? 'Remplacer' : 'Choisir une image'}
                   <input
                     type="file"
@@ -175,7 +191,8 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
                     onChange={(e) => void onCover(e.target.files?.[0])}
                   />
                 </label>
-              </div>
+              }
+            >
               {card.coverUrl ? (
                 <CoverFraming
                   card={card}
@@ -187,34 +204,36 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
                   }}
                 />
               ) : (
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-[var(--text-3)]">
                   Aucune pochette — importe un album ou choisis une image.
                 </p>
               )}
-              {busy && <p className="text-xs text-neutral-500">Traitement…</p>}
-            </section>
+              {busy && <p className="mt-2 text-xs text-[var(--text-3)]">Traitement…</p>}
+            </Section>
 
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Palette</Label>
+            <Section
+              title="Palette"
+              action={
                 <button
                   type="button"
                   onClick={() => void reextract()}
                   disabled={!card.coverUrl || busy}
-                  className="text-xs text-neutral-400 underline underline-offset-2 hover:text-neutral-200 disabled:opacity-40 disabled:no-underline"
+                  className="btn--link"
                 >
                   Réextraire
                 </button>
-              </div>
+              }
+            >
               <div className="grid grid-cols-3 gap-2">
                 {card.colors.map((c, i) => (
-                  <div key={i} className="space-y-1">
-                    <div className="flex gap-1">
+                  <div key={i} className="space-y-1.5">
+                    <div className="flex gap-1.5">
                       <input
                         type="color"
                         value={c}
                         onChange={(e) => setColor(i, e.target.value)}
-                        className="h-9 min-w-0 flex-1 cursor-pointer rounded border border-neutral-800 bg-neutral-950"
+                        className="swatch"
+                        aria-label={PALETTE_LABELS[i]}
                       />
                       <button
                         type="button"
@@ -222,27 +241,27 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
                         title="Prélever sur la pochette"
                         aria-pressed={picking === i}
                         onClick={() => setPicking(picking === i ? null : i)}
-                        className={`h-9 w-8 shrink-0 rounded border text-sm disabled:opacity-30 ${
-                          picking === i
-                            ? 'border-neutral-300 bg-neutral-200 text-neutral-900'
-                            : 'border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-100'
+                        className={`btn h-[34px] w-9 shrink-0 justify-center px-0 text-base ${
+                          picking === i ? 'btn--primary' : ''
                         }`}
                       >
                         ⌖
                       </button>
                     </div>
-                    <span className="block font-mono text-[10px] text-neutral-500">
-                      {PALETTE_LABELS[i]} {c}
+                    <span className="mono block text-[var(--text-3)]">
+                      {PALETTE_LABELS[i].toUpperCase()}
+                      <br />
+                      {c.toUpperCase()}
                     </span>
                   </div>
                 ))}
               </div>
               {card.colorsLocked && (
-                <p className="text-[11px] text-neutral-500">
+                <p className="mt-2.5 text-[11px] text-[var(--text-3)]">
                   Palette fixée à la main — plus recalculée à l'import d'une pochette.
                 </p>
               )}
-            </section>
+            </Section>
           </>
         )}
 
@@ -251,24 +270,40 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-neutral-800 px-3 py-2">
-        <button
-          type="button"
-          onClick={onDelete}
-          className="text-xs text-red-400/80 hover:text-red-300"
-        >
-          Supprimer cette carte
+      <footer className="flex shrink-0 items-center justify-between border-t border-[var(--line)] px-4 py-2.5">
+        <span className="mono text-[var(--text-3)]">
+          {new Date(card.updatedAt).toLocaleTimeString('fr-FR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          {' · ENREGISTRÉ'}
+        </span>
+        <button type="button" onClick={onDelete} className="btn btn--danger">
+          Supprimer
         </button>
       </footer>
     </div>
   )
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+/** Bloc de réglages : titre, action optionnelle à droite, contenu encadré. */
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action?: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <span className="text-xs font-semibold tracking-widest text-neutral-400 uppercase">
-      {children}
-    </span>
+    <section>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span className="eyebrow">{title}</span>
+        {action}
+      </div>
+      <div className="panel p-3">{children}</div>
+    </section>
   )
 }
 
@@ -284,13 +319,13 @@ function Field({
   placeholder?: string
 }) {
   return (
-    <label className="block space-y-1">
-      <Label>{label}</Label>
+    <label className="block">
+      <span className="eyebrow mb-1.5 block">{label}</span>
       <input
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm text-neutral-100 outline-none focus:border-neutral-600"
+        className="field"
       />
     </label>
   )
