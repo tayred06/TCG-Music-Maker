@@ -5,6 +5,8 @@ import { extractPalette } from '../lib/palette'
 import { DEFAULT_OFFSET, MIN_ZOOM, visibleCrop } from '../lib/framing'
 import type { MediaHit } from '../lib/media'
 import { fetchCover } from '../lib/media'
+import { coverAspectOf, TEMPLATES, templateOf } from '../lib/templates'
+import { AlbumCardView } from './AlbumCardView'
 import { MediaSearch } from './MediaSearch'
 import { CoverFraming } from './CoverFraming'
 import { TrackEditor } from './TrackEditor'
@@ -13,6 +15,13 @@ type Props = {
   card: AlbumCard
   onChange: (card: AlbumCard) => void
   onDelete: () => void
+  /**
+   * L'onglet vit dans App : passer d'une carte à l'autre le conserve — pratique pour
+   * comparer deux visuels — mais créer une carte le ramène sur « Album », là où on
+   * saisit ce qu'elle est.
+   */
+  tab: TabId
+  onTab: (tab: TabId) => void
 }
 
 const PALETTE_LABELS = ['Dominante', 'Accent', 'Clair']
@@ -22,10 +31,9 @@ const TABS = [
   { id: 'titres', label: 'Titres' },
 ] as const
 
-type TabId = (typeof TABS)[number]['id']
+export type TabId = (typeof TABS)[number]['id']
 
-export function CardEditor({ card, onChange, onDelete }: Props) {
-  const [tab, setTab] = useState<TabId>('album')
+export function CardEditor({ card, onChange, onDelete, tab, onTab }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,6 +41,9 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
   const [picking, setPicking] = useState<number | null>(null)
 
   const patch = (p: Partial<AlbumCard>) => onChange({ ...card, ...p, updatedAt: Date.now() })
+
+  // La palette ne s'extrait que sur la portion visible — qui dépend du gabarit.
+  const aspect = coverAspectOf(card.template)
 
   const onCover = async (file: File | undefined) => {
     if (!file) return
@@ -44,7 +55,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
       // On ne recalcule la palette que si l'utilisateur ne l'a pas verrouillée à la main.
       const colors = card.colorsLocked
         ? card.colors
-        : await extractPalette(coverUrl, visibleCrop(framed))
+        : await extractPalette(coverUrl, visibleCrop(framed, aspect))
       patch({ ...framed, colors })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Import impossible')
@@ -59,7 +70,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
     setError(null)
     try {
       patch({
-        colors: await extractPalette(card.coverUrl, visibleCrop(card)),
+        colors: await extractPalette(card.coverUrl, visibleCrop(card, aspect)),
         colorsLocked: false,
       })
     } catch (e) {
@@ -87,7 +98,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
         : null
       const colors =
         cover && !card.colorsLocked
-          ? await extractPalette(cover.coverUrl, visibleCrop({ ...card, ...cover }))
+          ? await extractPalette(cover.coverUrl, visibleCrop({ ...card, ...cover }, aspect))
           : card.colors
       patch({
         title: album.title,
@@ -125,7 +136,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => onTab(t.id)}
             className="tab"
           >
             {t.label}
@@ -136,7 +147,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 sm:p-4">
         {error && (
           <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
             {error}
@@ -152,7 +163,7 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
           <>
             <MediaSearch onPick={(hit) => void importMedia(hit)} importing={importing} />
             <Section title="Métadonnées">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 <Field
                   label="Titre de l'album"
                   value={card.title}
@@ -179,6 +190,30 @@ export function CardEditor({ card, onChange, onDelete }: Props) {
 
         {tab === 'visuel' && (
           <>
+            <Section title="Gabarit">
+              <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    title={t.hint}
+                    aria-pressed={templateOf(card.template) === t.id}
+                    onClick={() => patch({ template: t.id })}
+                    className={`flex flex-col items-center gap-2 rounded-md border p-2 ${
+                      templateOf(card.template) === t.id
+                        ? 'border-[var(--glow-2)] bg-white/5'
+                        : 'border-[var(--line)] hover:bg-white/5'
+                    }`}
+                  >
+                    <AlbumCardView card={{ ...card, template: t.id }} face="front" width="56px" />
+                    <span className="text-center text-[10px] leading-tight text-[var(--text-2)]">
+                      {t.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Section>
+
             <Section
               title="Pochette"
               action={

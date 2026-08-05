@@ -29,17 +29,24 @@
   filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.75));
 }
 
+/*
+ * --frame-r / --inner-r : la silhouette du gabarit, posée sur les deux faces à la fois
+ * pour que recto et verso se superposent une fois imprimés en recto/verso.
+ * « Prisme » les laisse vides et découpe ses angles au clip-path plus bas.
+ */
 .card__frame {
   position: relative;
   width: 100%;
   height: 100%;
   padding: var(--edge);
+  border-radius: var(--frame-r, 0);
 }
 .card__inner {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  border-radius: var(--inner-r, 0);
 }
 .card__layer {
   position: absolute;
@@ -47,8 +54,8 @@
   pointer-events: none;
 }
 
-/* ---- Angles coupés : recto haut-gauche / bas-droite ---- */
-.card--front .card__frame {
+/* ---- Angles coupés : recto haut-gauche / bas-droite (gabarit « Prisme ») ---- */
+.card--front.card--t-prisme .card__frame {
   clip-path: polygon(
     var(--cut-out) 0,
     100% 0,
@@ -59,7 +66,7 @@
   );
   background: linear-gradient(135deg, var(--c1), var(--c3) 50%, var(--c2));
 }
-.card--front .card__inner {
+.card--front.card--t-prisme .card__inner {
   clip-path: polygon(
     var(--cut-in) 0,
     100% 0,
@@ -72,8 +79,20 @@
   display: flex;
 }
 
-/* ---- Angles coupés inversés : verso haut-droite / bas-gauche ---- */
+/*
+ * ---- VERSO ----
+ * Un seul verso pour tous les gabarits : seule sa silhouette change, via --frame-r
+ * et --inner-r plus haut, ou le clip-path de « Prisme » juste en dessous.
+ */
 .card--back .card__frame {
+  background: linear-gradient(135deg, var(--c1), var(--c2) 70%);
+}
+.card--back .card__inner {
+  background: var(--c1);
+}
+
+/* Angles coupés inversés : haut-droite / bas-gauche — miroir du recto « Prisme ». */
+.card--back.card--t-prisme .card__frame {
   clip-path: polygon(
     0 0,
     calc(100% - var(--cut-out)) 0,
@@ -82,9 +101,8 @@
     var(--cut-out) 100%,
     0 calc(100% - var(--cut-out))
   );
-  background: linear-gradient(135deg, var(--c1), var(--c2) 70%);
 }
-.card--back .card__inner {
+.card--back.card--t-prisme .card__inner {
   clip-path: polygon(
     0 0,
     calc(100% - var(--cut-in)) 0,
@@ -93,7 +111,6 @@
     var(--cut-in) 100%,
     0 calc(100% - var(--cut-in))
   );
-  background: var(--c1);
 }
 
 /* ---- RECTO ---- */
@@ -180,8 +197,13 @@
   color: #fff;
   opacity: 0.9;
 }
+/*
+ * --title : taille de base du titre, en unités de design (px à 340 de large).
+ * Chaque gabarit la redéfinit ; les paliers « long » / « xlong » en dérivent,
+ * pour qu'un titre à rallonge se réduise dans les mêmes proportions partout.
+ */
 .card__title {
-  font-size: calc(38 * var(--k));
+  font-size: calc(var(--title, 38) * var(--k));
   font-weight: 900;
   line-height: 0.88;
   letter-spacing: -0.035em;
@@ -192,10 +214,10 @@
 }
 /* Titres longs : on descend d'un cran pour rester dans le bloc. */
 .card__title--long {
-  font-size: calc(30 * var(--k));
+  font-size: calc(var(--title, 38) * 0.79 * var(--k));
 }
 .card__title--xlong {
-  font-size: calc(24 * var(--k));
+  font-size: calc(var(--title, 38) * 0.63 * var(--k));
 }
 .card__swatches {
   display: flex;
@@ -212,8 +234,19 @@
   letter-spacing: 0.12em;
   color: rgba(255, 255, 255, 0.6);
 }
+/* Données techniques (genre, série, année, label) — commun à tous les gabarits. */
+.card__mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(9 * var(--k));
+  letter-spacing: 0.12em;
+}
+.card__mono span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-/* ---- VERSO ---- */
+/* ---- VERSO — contenu (commun à tous les gabarits) ---- */
 .card__back-cover {
   position: absolute;
   inset: 0;
@@ -331,4 +364,333 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ===============================================================
+   RECTOS ALTERNATIFS
+   Le verso « Tracklist » ci-dessus est commun à tous les gabarits ;
+   seules les règles ciblant .card--front sont redéfinies ici.
+   =============================================================== */
+
+/* ---- « Horizon or » : pochette en haut, son reflet en bas, bandeau incliné ---- */
+.card.card--t-horizon {
+  --title: 39;
+  --edge: calc(6 * var(--k));
+  --frame-r: calc(22 * var(--k));
+  --inner-r: calc(17 * var(--k));
+}
+.card--front.card--t-horizon .card__frame {
+  background: linear-gradient(160deg, var(--c2), var(--c1) 70%);
+}
+.card--front.card--t-horizon .card__inner {
+  background: var(--c1);
+  display: flex;
+  flex-direction: column;
+}
+.horizon__sky {
+  position: relative;
+  height: 54%;
+  flex: none;
+  overflow: hidden;
+}
+.horizon__sky-scrim {
+  background: linear-gradient(180deg, rgba(5, 7, 11, 0.4) 0%, rgba(5, 7, 11, 0) 45%);
+}
+.horizon__head {
+  position: absolute;
+  top: calc(16 * var(--k));
+  left: calc(20 * var(--k));
+  right: calc(20 * var(--k));
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.9);
+}
+.horizon__ground {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+/* La moitié basse est la pochette retournée : une eau sombre sous la ligne d'horizon. */
+.horizon__reflect {
+  transform: scaleY(-1);
+  filter: saturate(0.45) blur(calc(3 * var(--k)));
+}
+.horizon__ground-scrim {
+  background: linear-gradient(180deg, rgba(5, 7, 11, 0.4), rgba(5, 7, 11, 0.97) 65%);
+}
+.horizon__ground-tint {
+  background: var(--c1);
+  mix-blend-mode: color;
+  opacity: 0.6;
+}
+.horizon__band {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: 47%;
+  transform: rotate(-8deg);
+}
+.horizon__band-name {
+  display: flex;
+  align-items: center;
+  height: calc(68 * var(--k));
+  padding-left: calc(40 * var(--k));
+  background: var(--c2);
+  box-shadow: 0 calc(12 * var(--k)) calc(30 * var(--k)) calc(-10 * var(--k)) rgba(0, 0, 0, 0.8);
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(13 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--on-c2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.horizon__band-stripes {
+  display: flex;
+  gap: calc(2 * var(--k));
+  height: calc(9 * var(--k));
+  padding: calc(2 * var(--k)) 0;
+  background: var(--c3);
+}
+.horizon__band-stripes i {
+  flex: 1;
+}
+/* Le troisième tiret est à la couleur claire, comme le fond : un filet le détache. */
+.horizon__band-stripes i:last-child {
+  box-shadow: inset 0 0 0 1px rgba(21, 22, 26, 0.25);
+}
+.horizon__foot {
+  position: absolute;
+  left: calc(22 * var(--k));
+  right: calc(22 * var(--k));
+  bottom: calc(26 * var(--k));
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--k));
+}
+.card--t-horizon .card__title {
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  text-shadow: 0 calc(3 * var(--k)) calc(16 * var(--k)) rgba(0, 0, 0, 0.9);
+}
+.horizon__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--k));
+  padding-top: calc(8 * var(--k));
+  border-top: 1px solid rgba(236, 231, 221, 0.3);
+  color: rgba(236, 231, 221, 0.72);
+}
+
+/* ---- « Collage XL » : plaques de couleur débordantes sous la pochette ---- */
+.card.card--t-collage {
+  --title: 39;
+  --edge: calc(5 * var(--k));
+  --frame-r: calc(3 * var(--k));
+}
+.card--front.card--t-collage .card__frame {
+  background: var(--c1);
+}
+.card--front.card--t-collage .card__inner {
+  background: var(--c1);
+}
+.collage__plate {
+  position: absolute;
+}
+.collage__plate--back {
+  top: calc(26 * var(--k));
+  left: calc(-30 * var(--k));
+  width: calc(330 * var(--k));
+  height: calc(330 * var(--k));
+  background: var(--c2);
+  transform: rotate(-6deg);
+}
+.collage__plate--mid {
+  top: calc(46 * var(--k));
+  left: calc(16 * var(--k));
+  width: calc(326 * var(--k));
+  height: calc(326 * var(--k));
+  background: var(--c3);
+  transform: rotate(4deg);
+}
+.collage__photo {
+  position: absolute;
+  top: calc(38 * var(--k));
+  left: calc(6 * var(--k));
+  width: calc(308 * var(--k));
+  height: calc(308 * var(--k));
+  overflow: hidden;
+  transform: rotate(-2deg);
+  box-shadow: 0 calc(18 * var(--k)) calc(34 * var(--k)) calc(-10 * var(--k)) rgba(0, 0, 0, 0.75);
+}
+.collage__head {
+  position: absolute;
+  top: calc(14 * var(--k));
+  left: calc(16 * var(--k));
+  right: calc(16 * var(--k));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: calc(8 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--c3);
+}
+.collage__serial {
+  background: var(--c2);
+  padding: calc(2 * var(--k)) calc(6 * var(--k));
+  color: var(--on-c2);
+}
+.collage__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(9 * var(--k));
+  padding: calc(56 * var(--k)) calc(18 * var(--k)) calc(18 * var(--k));
+  background: linear-gradient(
+    180deg,
+    rgba(4, 6, 10, 0),
+    rgba(4, 6, 10, 0.9) 45%,
+    rgba(4, 6, 10, 0.97)
+  );
+}
+.collage__chip {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: calc(5 * var(--k)) calc(10 * var(--k));
+  background: var(--c2);
+  transform: rotate(-1.5deg);
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(11 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--on-c2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card--t-collage .card__title {
+  line-height: 0.83;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  color: var(--on-dark);
+  text-shadow: none;
+}
+.collage__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--k));
+  padding-top: calc(7 * var(--k));
+  border-top: calc(2 * var(--k)) solid var(--c2);
+  color: rgba(236, 231, 221, 0.75);
+}
+
+/* ---- « Panorama XL » : bandeau photo arrondi, bloc titre sur fond clair ---- */
+.card.card--t-panorama {
+  --title: 34;
+  --edge: calc(6 * var(--k));
+  /* Symetrique gauche/droite : le verso garde le meme profil apres retournement. */
+  --frame-r: calc(26 * var(--k)) calc(26 * var(--k)) calc(4 * var(--k)) calc(4 * var(--k));
+  --inner-r: calc(21 * var(--k)) calc(21 * var(--k)) calc(2 * var(--k)) calc(2 * var(--k));
+}
+.card--front.card--t-panorama .card__frame {
+  background: var(--c3);
+}
+.card--front.card--t-panorama .card__inner {
+  background: var(--c3);
+  display: flex;
+  flex-direction: column;
+}
+.panorama__banner {
+  position: relative;
+  flex: none;
+  height: calc(318 * var(--k));
+  overflow: hidden;
+  border-bottom: calc(6 * var(--k)) solid var(--c2);
+}
+.panorama__banner-scrim {
+  background: linear-gradient(180deg, rgba(5, 7, 11, 0.45), rgba(5, 7, 11, 0) 32%);
+}
+.panorama__head {
+  position: absolute;
+  top: calc(16 * var(--k));
+  left: calc(18 * var(--k));
+  right: calc(18 * var(--k));
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.92);
+}
+.panorama__chip {
+  position: absolute;
+  left: calc(18 * var(--k));
+  bottom: calc(14 * var(--k));
+  max-width: calc(100% - 36 * var(--k));
+  padding: calc(5 * var(--k)) calc(10 * var(--k));
+  background: var(--c2);
+  font-family: 'Archivo Narrow', sans-serif;
+  font-size: calc(11 * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--on-c2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panorama__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(10 * var(--k));
+  padding: calc(16 * var(--k)) calc(18 * var(--k)) calc(18 * var(--k));
+}
+.card--t-panorama .card__title {
+  line-height: 0.85;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  color: var(--title-ink);
+  text-shadow: none;
+}
+.panorama__bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(12 * var(--k));
+}
+.panorama__meta {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--k));
+  min-width: 0;
+  letter-spacing: 0.1em;
+  color: var(--on-c3);
+  opacity: 0.62;
+}
+.panorama__dots {
+  display: flex;
+  flex: none;
+  gap: calc(3 * var(--k));
+}
+.panorama__dots i {
+  width: calc(15 * var(--k));
+  height: calc(15 * var(--k));
+  border-radius: 50%;
+}
+/* Pastille claire sur fond clair : un filet la détache, comme le tiret d'« Horizon ». */
+.panorama__dots i:last-child {
+  box-shadow: inset 0 0 0 1px rgba(21, 22, 26, 0.35);
 }

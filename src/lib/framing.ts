@@ -14,28 +14,36 @@ export const zoomOf = (card: AlbumCard): number => card.coverZoom ?? MIN_ZOOM
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
 /**
- * La pochette est carrée et la carte au format 63:88 : à zoom 1 la hauteur
- * remplit la carte et le débordement est purement horizontal. `background-size: cover`
- * ne serait pas réglable — d'où `auto <hauteur>%`, qui laisse le zoom piloter le cadrage.
+ * La pochette est carrée (cf. `readCoverFile`), la zone photo ne l'est pas forcément :
+ * portrait sur « Prisme », carrée sur « Collage », paysage sur « Horizon » et « Panorama ».
+ * À zoom 1 l'image doit couvrir le plus grand côté de la zone, et le débordement se fait
+ * sur l'autre. `background-size: cover` ne serait pas réglable — d'où un pourcentage sur
+ * le côté contraignant, qui laisse le zoom piloter le cadrage.
+ *
+ * @param aspect largeur / hauteur de la zone photo (`coverAspectOf`)
  */
-export function coverStyle(card: AlbumCard): CSSProperties {
+export function coverStyle(card: AlbumCard, aspect: number): CSSProperties {
   const { x, y } = offsetOf(card)
+  const pct = `${zoomOf(card) * 100}%`
   return {
     backgroundImage: `url("${card.coverUrl}")`,
-    backgroundSize: `auto ${zoomOf(card) * 100}%`,
+    backgroundSize: aspect >= 1 ? `${pct} auto` : `auto ${pct}`,
     backgroundPosition: `${x}% ${y}%`,
     backgroundRepeat: 'no-repeat',
   }
 }
 
-/** Taille affichée de la pochette (carrée) dans une boîte de cadrage donnée. */
-export function displayedSize(boxHeight: number, zoom: number): number {
-  return boxHeight * zoom
+/**
+ * Côté de la pochette (carrée) affichée dans une boîte donnée : le plus grand côté de
+ * la boîte, pour qu'à zoom 1 elle la couvre quelle que soit son orientation.
+ */
+export function displayedSize(boxW: number, boxH: number, zoom: number): number {
+  return Math.max(boxW, boxH) * zoom
 }
 
 /** Coin haut-gauche de l'image dans la boîte, en px (négatif quand ça déborde). */
 export function imageOrigin(boxW: number, boxH: number, zoom: number, offset: Offset) {
-  const size = displayedSize(boxH, zoom)
+  const size = displayedSize(boxW, boxH, zoom)
   return {
     left: ((boxW - size) * offset.x) / 100,
     top: ((boxH - size) * offset.y) / 100,
@@ -52,7 +60,7 @@ export function panBy(
   boxH: number,
   zoom: number,
 ): Offset {
-  const size = displayedSize(boxH, zoom)
+  const size = displayedSize(boxW, boxH, zoom)
   const spanX = boxW - size
   const spanY = boxH - size
   return {
@@ -64,21 +72,21 @@ export function panBy(
 /** Rectangle normalisé 0→1 dans la pochette source. */
 export type Crop = { u0: number; v0: number; u1: number; v1: number }
 
-/** Ratio de la carte : la zone visible en dépend, pas de la taille d'affichage. */
-const CARD_RATIO = 63 / 88
-
 /**
  * Portion de la pochette réellement visible sur la carte, compte tenu du cadrage.
- * Sert à n'extraire la palette que sur ce qu'on voit.
+ * Sert à n'extraire la palette que sur ce qu'on voit. La boîte est prise à hauteur 1 :
+ * seule sa forme compte ici, pas sa taille d'affichage.
+ *
+ * @param aspect largeur / hauteur de la zone photo du gabarit (`coverAspectOf`)
  */
-export function visibleCrop(card: AlbumCard): Crop {
+export function visibleCrop(card: AlbumCard, aspect: number): Crop {
   const zoom = zoomOf(card)
   const offset = offsetOf(card)
-  const { left, top, size } = imageOrigin(CARD_RATIO, 1, zoom, offset)
+  const { left, top, size } = imageOrigin(aspect, 1, zoom, offset)
   return {
     u0: clamp(-left / size, 0, 1),
     v0: clamp(-top / size, 0, 1),
-    u1: clamp((CARD_RATIO - left) / size, 0, 1),
+    u1: clamp((aspect - left) / size, 0, 1),
     v1: clamp((1 - top) / size, 0, 1),
   }
 }

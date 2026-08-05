@@ -1,3 +1,5 @@
+import { DEFAULT_TEMPLATE, type TemplateId } from './lib/templates'
+
 export type Track = {
   /** Titre du morceau */
   name: string
@@ -15,6 +17,8 @@ export type AlbumCard = {
   year: string
   label: string
   serial: string
+  /** Gabarit de recto ; absent sur les cartes enregistrées avant les gabarits */
+  template: TemplateId
   /** Data URL de la pochette (stockée en IndexedDB avec la carte) */
   coverUrl: string
   /** Cadrage de la pochette dans la carte, en % de la zone de débordement (50/50 = centré) */
@@ -37,6 +41,7 @@ export const emptyCard = (id: string): AlbumCard => ({
   year: '',
   label: '',
   serial: '',
+  template: DEFAULT_TEMPLATE,
   coverUrl: '',
   coverOffset: { x: 50, y: 50 },
   coverZoom: 1,

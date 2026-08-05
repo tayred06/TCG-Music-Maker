@@ -114,6 +114,46 @@ export function frontScrim(colors: Palette): string {
 }
 
 /**
+ * Les deux encres possibles sur un aplat de palette. Le presque-noir vient du design
+ * (pastilles et bandeaux des gabarits) ; le presque-blanc prend le relais quand
+ * l'accent est trop sombre pour qu'un texte noir s'y lise.
+ */
+const CHIP_DARK = '#15161a'
+const CHIP_LIGHT = '#f5f3ef'
+
+/**
+ * Encre à poser sur un aplat de couleur de la palette : celle des deux qui contraste
+ * le plus. Sans ça, un accent sombre — fréquent sur les pochettes désaturées — donne
+ * du noir sur noir dans les pastilles « artiste » et le numéro de série.
+ */
+export function onColor(hex: string): string {
+  const bg = fromHex(hex)
+  return contrast(fromHex(CHIP_DARK), bg) >= contrast(fromHex(CHIP_LIGHT), bg)
+    ? CHIP_DARK
+    : CHIP_LIGHT
+}
+
+/** Fond des blocs titre posés sur un voile quasi noir (« Collage »). */
+const DARK_PANEL: RGB = [4, 6, 10]
+
+/**
+ * Encre d'un titre sur fond sombre : la couleur claire de la palette si elle tient,
+ * le blanc sinon — une palette monochrome sombre a un c3 qui ne l'est pas tant que ça.
+ */
+export function onDark(colors: Palette): string {
+  return contrast(fromHex(colors[2]), DARK_PANEL) >= MIN_CONTRAST ? colors[2] : '#fff'
+}
+
+/**
+ * Encre d'un titre posé sur la couleur claire de la palette (« Panorama »).
+ * La dominante d'abord — c'est le rendu voulu — puis un repli lisible.
+ */
+export function titleInk(colors: Palette): string {
+  const light = fromHex(colors[2])
+  return contrast(fromHex(colors[0]), light) >= MIN_CONTRAST ? colors[0] : onColor(colors[2])
+}
+
+/**
  * Variables CSS de l'interface dérivées de la palette de la carte courante.
  * L'accent part de c2 (la couleur d'accent de la carte), les lueurs de fond gardent
  * les couleurs brutes — elles sont trop diffuses pour poser un problème de lisibilité.
