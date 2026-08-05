@@ -39,6 +39,9 @@ body {
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+  /* L'app tient dans la fenêtre : aucun rebond ni tiré-pour-rafraîchir à propager. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Barres de défilement discrètes, dans le ton des surfaces. */
@@ -330,6 +333,40 @@ body {
     border: 2px solid var(--bg);
   }
 
+  /* ---- Barre de navigation du mode compact ---- */
+  .nav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 9px 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .nav-item[aria-current='true'] {
+    color: var(--accent);
+  }
+  /* Même repère que l'onglet actif de l'éditeur, posé en haut de la barre. */
+  .nav-item[aria-current='true']::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 26px;
+    margin-left: -13px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.6);
+  }
+
   /* ---- Nuancier de la palette ---- */
   .swatch {
     width: 100%;
@@ -349,6 +386,74 @@ body {
   }
   .swatch::-moz-color-swatch {
     border: none;
+  }
+}
+
+/* ---------------------------------------------------------------
+   Tactile. Le pointeur grossier ne survole pas et vise moins bien :
+   on agrandit les cibles et on passe les champs à 16 px, en dessous
+   desquels iOS zoome de force sur le champ à la mise au point.
+   --------------------------------------------------------------- */
+@media (pointer: coarse) {
+  .btn {
+    height: 38px;
+    padding: 0 14px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .btn--link {
+    /* Zone tactile étendue sans déplacer le texte dans le flux. */
+    padding: 6px 2px;
+    margin: -6px -2px;
+  }
+  .field,
+  textarea.field,
+  select.field {
+    font-size: 16px;
+  }
+  .field {
+    height: 40px;
+  }
+  .tab {
+    padding: 13px 14px;
+  }
+  .check {
+    width: 20px;
+    height: 20px;
+  }
+  .card-row {
+    padding: 10px 10px 10px 12px;
+  }
+  .slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+  }
+  .slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Sans survol réel, l'état :hover reste « collé » après un appui. On le
+   neutralise là où il ne fait que teinter un fond — jamais sur `.btn--primary`,
+   dont le fond à l'accent est son état normal. */
+@media (hover: none) {
+  .btn:not(.btn--primary):hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    color: var(--text-2);
+  }
+  .icon-btn:hover {
+    background: none;
+    color: var(--text-3);
+  }
+  .card-row:not([data-active='true']):hover {
+    background: none;
+  }
+  .btn--link:hover:not(:disabled) {
+    color: var(--text-3);
   }
 }
 

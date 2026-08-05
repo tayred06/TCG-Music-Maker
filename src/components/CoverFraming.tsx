@@ -11,6 +11,7 @@ import {
   pointToUV,
   zoomOf,
 } from '../lib/framing'
+import { coverAspectOf } from '../lib/templates'
 import { createSampler, type Sampler } from '../lib/sampler'
 
 type Props = {
@@ -21,16 +22,44 @@ type Props = {
   onPicked: (hex: string) => void
 }
 
-const BOX_W = 168
-const BOX_H = Math.round((BOX_W * 88) / 63)
+/**
+ * Le cadreur prend la forme de la zone photo du gabarit — portrait sur « Prisme »,
+ * carrée sur « Collage », paysage sur les autres — pour montrer ce qui sera vraiment
+ * visible. Ces bornes gardent la boîte dans le panneau quelle que soit l'orientation.
+ */
+const MAX_BOX_W = 200
+const MAX_BOX_H = 235
+
+function boxSize(aspect: number): { width: number; height: number } {
+  const width = Math.round(Math.min(MAX_BOX_W, MAX_BOX_H * aspect))
+  return { width, height: Math.round(width / aspect) }
+}
+
 /** Filet de sécurité pour les gestes qui n'émettent pas d'événement de fin exploitable. */
 const IDLE = 200
 
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+type Point = { x: number; y: number }
 type Framing = { coverOffset: Offset; coverZoom: number }
 
 export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ x: number; y: number } | null>(null)
+  /**
+   * Tous les doigts posés sur la boîte, à leur dernière position connue. Au doigt,
+   * un deuxième point de contact est vite arrivé : sans les suivre, le second appui
+   * écrasait l'origine du premier et l'image sautait.
+   */
+  const pointersRef = useRef(new Map<number, Point>())
+  /** Écart entre les deux doigts au dernier événement — sert au pincement. */
+  const pinchRef = useRef<number | null>(null)
+  /**
+   * Cadrage courant du geste, tenu en ref : `pointermove` est un événement continu,
+   * dont React peut regrouper les rendus. Lire le cadrage dans l'état exposerait à
+   * une valeur d'un cran en retard, et le déplacement partirait en escalier.
+   */
+  const liveRef = useRef<Framing | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sampler, setSampler] = useState<Sampler | null>(null)
   const [hoverColor, setHoverColor] = useState<string | null>(null)
@@ -64,9 +93,13 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
 
   // Changer de carte abandonne le cadrage en cours : le reporter viserait la nouvelle.
   useEffect(() => {
+    const pointers = pointersRef.current
     return () => {
       clearTimer()
       setDraft(null)
+      pointers.clear()
+      pinchRef.current = null
+      liveRef.current = null
     }
   }, [card.id])
 
@@ -99,7 +132,14 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
       if (hex) onPicked(hex)
       return
     }
-    dragRef.current = { x: e.clientX, y: e.clientY }
+    const pointers = pointersRef.current
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    // Le premier doigt fige le point de départ ; les suivants s'ajoutent au geste en cours.
+    if (pointers.size === 1) liveRef.current = { coverOffset: offset, coverZoom: zoom }
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      pinchRef.current = distance(a, b)
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
@@ -108,46 +148,74 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
       setHoverColor(sampleAt(e.clientX, e.clientY))
       return
     }
-    const start = dragRef.current
-    if (!start) return
+    const pointers = pointersRef.current
+    const previous = pointers.get(e.pointerId)
+    const live = liveRef.current
+    if (!previous || !live) return
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    const points = [...pointers.values()]
+    let nextZoom = live.coverZoom
+    // À deux doigts, l'écartement pilote le zoom — le geste attendu sur un cadrage.
+    if (points.length >= 2) {
+      const spread = distance(points[0], points[1])
+      const before = pinchRef.current ?? spread
+      pinchRef.current = spread
+      if (before > 0) nextZoom = clamp((live.coverZoom * spread) / before, MIN_ZOOM, MAX_ZOOM)
+    }
+
+    /* Un seul doigt bouge par événement : diviser son déplacement par le nombre de
+       contacts donne celui de leur barycentre, sinon le cadrage file deux fois trop vite. */
     const rect = e.currentTarget.getBoundingClientRect()
-    preview({
+    const next: Framing = {
       coverOffset: panBy(
-        offset,
-        e.clientX - start.x,
-        e.clientY - start.y,
+        live.coverOffset,
+        (e.clientX - previous.x) / points.length,
+        (e.clientY - previous.y) / points.length,
         rect.width,
         rect.height,
-        zoom,
+        nextZoom,
       ),
-      coverZoom: zoom,
-    })
-    dragRef.current = { x: e.clientX, y: e.clientY }
+      coverZoom: nextZoom,
+    }
+    liveRef.current = next
+    // Aucune remontée pendant le geste : elle repeint les deux aperçus, ce qui
+    // saccadait le déplacement dès que le doigt marquait une pause.
+    clearTimer()
+    setDraft(next)
   }
 
-  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    const wasDragging = dragRef.current !== null
-    dragRef.current = null
+  /** Fin d'un contact — `pointercancel` compris : iOS l'émet dès qu'il reprend le geste. */
+  const endPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pointers = pointersRef.current
+    if (!pointers.delete(e.pointerId)) return
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
-    if (wasDragging && draft) commit(draft)
+    if (pointers.size < 2) pinchRef.current = null
+    if (pointers.size > 0) return
+
+    // Dernier doigt levé : le cadrage remonte enfin à la carte.
+    const live = liveRef.current
+    liveRef.current = null
+    if (live) commit(live)
   }
 
-  const { left, top, size } = imageOrigin(BOX_W, BOX_H, zoom, offset)
+  const box = boxSize(coverAspectOf(card.template))
+  const { left, top, size } = imageOrigin(box.width, box.height, zoom, offset)
 
   return (
-    <div className="flex gap-3">
+    /* Sous 420 px, la boîte de cadrage (200 px) et ses réglages ne tiennent plus
+       côte à côte : on les empile, boîte centrée. */
+    <div className="flex flex-col items-center gap-3 min-[420px]:flex-row min-[420px]:items-stretch">
       <div
         ref={boxRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerLeave={(e) => {
-          endDrag(e)
-          setHoverColor(null)
-        }}
-        style={{ width: BOX_W, height: BOX_H }}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
+        onPointerLeave={() => setHoverColor(null)}
+        style={box}
         className={`relative shrink-0 touch-none overflow-hidden rounded-lg ring-1 ring-[var(--line-strong)] ${
           picking !== null ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
         }`}
@@ -156,14 +224,23 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
           src={card.coverUrl}
           alt=""
           draggable={false}
-          style={{ position: 'absolute', left, top, width: size, height: size }}
-          className="max-w-none select-none"
+          style={{
+            position: 'absolute',
+            left,
+            top,
+            width: size,
+            height: size,
+            // Sans quoi un appui long sur iOS ouvre le menu « Enregistrer l'image »
+            // au milieu du geste, qui se termine alors par un `pointercancel`.
+            WebkitTouchCallout: 'none',
+          }}
+          className="pointer-events-none max-w-none select-none"
         />
         {/* Repère de la zone de sécurité : 4 mm depuis le bord rogné. */}
         <div className="pointer-events-none absolute inset-[6%] border border-dashed border-white/30" />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+      <div className="flex w-full min-w-0 flex-1 flex-col justify-center gap-3 min-[420px]:w-auto">
         <label className="space-y-2">
           <span className="eyebrow flex items-baseline justify-between">
             Zoom
@@ -192,9 +269,14 @@ export function CoverFraming({ card, onChange, picking, onPicked }: Props) {
         </button>
 
         <p className="text-[11px] leading-snug text-[var(--text-3)]">
-          {picking !== null
-            ? 'Clique sur la pochette pour prélever la couleur.'
-            : 'Glisse la pochette pour choisir le cadrage.'}
+          {picking !== null ? (
+            'Clique sur la pochette pour prélever la couleur.'
+          ) : (
+            <>
+              Glisse la pochette pour choisir le cadrage.
+              <span className="hidden [@media(pointer:coarse)]:inline"> Pince pour zoomer.</span>
+            </>
+          )}
         </p>
 
         {picking !== null && hoverColor && (

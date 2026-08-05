@@ -82,6 +82,31 @@
   outline: 1px solid #2a2a2e;
 }
 
+/* Une planche A4 fait ~794 px de large : à l'écran d'un téléphone elle déborde.
+   `zoom` réduit aussi la place qu'elle occupe (contrairement à `transform`), ce qui
+   garde la colonne centrée et scrollable verticalement. Par paliers, faute de pouvoir
+   dériver un facteur sans unité de 100vw en CSS. L'impression n'est pas concernée. */
+@media screen and (max-width: 860px) {
+  .sheet-preview {
+    zoom: 0.8;
+  }
+}
+@media screen and (max-width: 700px) {
+  .sheet-preview {
+    zoom: 0.62;
+  }
+}
+@media screen and (max-width: 540px) {
+  .sheet-preview {
+    zoom: 0.46;
+  }
+}
+@media screen and (max-width: 400px) {
+  .sheet-preview {
+    zoom: 0.4;
+  }
+}
+
 @page {
   size: A4 portrait;
   margin: 0;

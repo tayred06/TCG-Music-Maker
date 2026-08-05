@@ -74,15 +74,17 @@ export function TrackEditor({ tracks, onChange }: Props) {
               value={t.name}
               onChange={(e) => update(i, { name: e.target.value })}
               placeholder="Titre"
-              className="field h-7 min-w-0 flex-1 border-transparent bg-transparent px-1.5 hover:border-[var(--line)]"
+              className="field h-9 min-w-0 flex-1 border-transparent bg-transparent px-1.5 hover:border-[var(--line)] lg:h-7"
             />
             <input
               value={t.duration}
               onChange={(e) => update(i, { duration: e.target.value })}
               placeholder="3:07"
-              className="field mono h-7 w-14 shrink-0 border-transparent bg-transparent px-1 text-center hover:border-[var(--line)]"
+              className="field mono h-9 w-16 shrink-0 border-transparent bg-transparent px-1 text-center hover:border-[var(--line)] lg:h-7 lg:w-14"
             />
-            <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            {/* Sans survol, les actions de ligne resteraient introuvables : elles sont
+                toujours visibles au doigt, révélées au survol à la souris. */}
+            <div className="flex shrink-0 transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
               <IconButton label="Monter" onClick={() => move(i, -1)}>
                 ↑
               </IconButton>
